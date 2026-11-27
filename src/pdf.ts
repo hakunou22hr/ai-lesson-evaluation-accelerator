@@ -1,3 +1,4 @@
+import {jsPDF} from 'jspdf'
 import {dialogueObservation,reactionLabels} from './dialogue'
 import type {Lesson,Report,Source,Item} from './domain'
 import {assessmentStatus,reportModes,sections} from './domain'
@@ -31,7 +32,7 @@ export function filename(l:Lesson) {
   return `授業評価_${school}${l.grade}_${l.course||l.subject}_${(l.unit||'授業の振り返り').slice(0,60)}_${date}.pdf`.replace(/[\\/:*?"<>|]/g,'_')
 }
 export async function createPdf(lesson:Lesson,report:Report,sources:Source[]) {
-  const [{jsPDF}]=await Promise.all([import('jspdf'),font()])
+  await font()
   const pdf=new jsPDF({orientation:'portrait',format:'a4',unit:'mm',compress:true})
   pdf.setProperties({title:'Lesson evaluation report'})
   const link=(x:number,y:number,width:number,height:number,pageNumber:number)=>
