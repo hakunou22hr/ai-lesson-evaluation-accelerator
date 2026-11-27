@@ -25,7 +25,10 @@ export function readChatResult(raw:string,focus:Focus[],turns:Turn[],reflection=
   if(!turns.length) throw Error('引用を照合するため、元の文字起こしを読み込んでください。')
   let value
   try{value=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i,'$1'))}catch{throw Error('ChatGPTが返したJSON全体を貼り付けてください。')}
-  if(value?.version!==1) throw Error('分析結果のバージョンを確認できません。アプリから分析依頼をコピーし直してください。')
+  if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.learning)||!Array.isArray(value.teaching))
+    throw Error('ChatGPTの回答から、learning と teaching を含む分析結果のJSON全体を貼り付けてください。')
+  if(value.version!==undefined&&value.version!==1&&value.version!=='1')
+    throw Error('この分析結果のバージョンには対応していません。画面から分析依頼をコピーし直してください。')
   const lookup=new Map(turns.map(turn=>[turn.id,turn]))
   const requiredText=(input:unknown,label:string,empty=false)=>{
     if(typeof input!=='string'||input.length>600||(!empty&&!input.trim())) throw Error(`${label}は${empty?'':'1〜'}600字以内の文字列で入力してください。`)

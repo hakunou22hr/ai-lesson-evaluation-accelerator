@@ -157,6 +157,11 @@ test('ChatGPTの評価案を原文・時刻・観点と照合する',async()=>{
   assert.ok(longResult.length>150000)
   assert.deepEqual(readChatResult(longResult,focus,turns),output)
   assert.deepEqual(readChatResult(fencedLongResult,focus,turns),output)
+  assert.deepEqual(readChatResult(JSON.stringify({...input,version:undefined,transcript}),focus,turns),output)
+  assert.deepEqual(readChatResult(JSON.stringify({...input,version:'1'}),focus,turns),output)
+  assert.throws(()=>readChatResult(JSON.stringify({...input,version:2}),focus,turns),/バージョンには対応していません/)
+  assert.throws(()=>readChatResult(JSON.stringify({turns}),focus,turns),/learning と teaching/)
+  assert.throws(()=>readChatResult(encoded.replace('00:12','00:13').replace('"version":1,',''),focus,turns),/照合できません/)
   assert.throws(()=>readChatResult(fencedLongResult.replace('00:12','00:13'),focus,turns),/照合できません/)
   const scene={title:'測定後の問い返し',keep:'予想を聞く',change:'結果を見てもう一度説明する',question:'どの測定値が根拠ですか？',check:'同じ生徒の前後の発言を比べる',evidence:[{id:2,time:'00:12',quote:'電流も２倍です。'}]}
   const withScene={...input,improvementScenes:[scene]}
