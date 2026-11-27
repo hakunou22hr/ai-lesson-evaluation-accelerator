@@ -1,4 +1,4 @@
-import {focusDraft, focuses, perspectives, type Evidence, type Focus, type Item, type Lesson, type Report, type Rubric, type Turn} from './domain.ts'
+import {focusDraft, focuses, teachingPerspectives, perspectives, type Evidence, type Focus, type Item, type Lesson, type Report, type Rubric, type Turn} from './domain.ts'
 
 import {dialogueObservation,relevantScene,explanationPattern as responseReason,rationalePattern as rationale,studentLabel as student,summarizeDialogue} from './dialogue.ts'
 const comparison = /比べ|比較|共通点|相違点|違い|変化/
@@ -57,13 +57,14 @@ export function localReport(lesson:Lesson,rubrics:Rubric[],focus:Focus[],turns:T
     return unknown(name,reason+(scene?' '+dialogueObservation(scene):''),rubric?.support||'ワークシートや活動記録を確認してください。',relevant)
   })
   const teaching=focus.map(row=>{
-    if(matched&&row.name===focuses[1]&&row.B===focusDraft([row.name])[0].B) return {
+    const questioning=row.name===focuses[1]||row.name===teachingPerspectives[3]
+    if(matched&&questioning&&row.B===focusDraft([row.name])[0].B) return {
       name:row.name,grade:'B' as const,
       reason:`${reference(matched.question)}の根拠を尋ねる発問の直後に、${reference(matched.answer)}で理由を示す表現がありました。この場面に限定した参考判定です。`,
       improvement:'どの資料や測定値がその理由を支えるかも尋ねる。',
       evidence:[quote(matched.question),quote(matched.answer)],
     }
-    const related=row.name===focuses[1]?questions.slice(0,3).map(quote):
+    const related=questioning?questions.slice(0,3).map(quote):
       row.name===focuses[3]&&firstExchange?.followUp?[quote(firstExchange.answer),quote(firstExchange.followUp)]:
       candidates(turns,terms(row.name+'。'+row.B))
     return unknown(row.name,related.length?'関連する発言候補を抽出しました。授業記録と設定した規準を照合してください。':'この観点を判定できる発言候補が見つかりませんでした。','該当場面の前後の発言や活動記録を確認してください。',related)

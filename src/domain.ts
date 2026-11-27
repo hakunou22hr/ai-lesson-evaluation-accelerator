@@ -25,6 +25,16 @@ export const sample = `[00:02:10] 教師：抵抗を変えずに電圧を２倍�
 [00:42:05] 教師：抵抗が違う場合にも今回と同じグラフになるか、次の授業で確かめましょう。`
 export const perspectives = ['知識・技能','思考・判断・表現','主体的に学習に取り組む態度']
 export const focuses = ['本時の目標と授業内容の整合性','教師の発問の質','発問のタイミング','生徒の思考を深める問い返し','説明の分かりやすさ','生徒自身に考えさせる場面','生徒同士の対話','生徒の意見を生かした授業展開','学習活動の構成','課題解決の過程','ICT・視覚教材の活用','時間配分','振り返りの質','学習目標の達成に向けた支援']
+export const teachingPerspectives = ['身に付けさせたい力（目標）','教材の選定・開発','授業展開','発問の工夫','板書・ICT','振り返り'] as const
+const teachingIndicators = [
+  '身に付けさせたい力が具体的で、課題と学習のまとめがその目標につながる',
+  '目標と生徒の実態に合う教材を選定・開発し、考えを深めるために用いる',
+  '導入・展開・まとめをつなぎ、生徒の反応に応じて活動や支援を調整する',
+  '発問が考え方や根拠の説明を促す',
+  '板書やICTによって考えの違いや関係が見える形に整理され、学習に活用される',
+  '生徒が目標に照らして学んだことと根拠を振り返り、次の学びにつなげる',
+]
+export const teachingPoints = {A:3,B:2,C:1} as const
 const indicators = [
   '目標に関係する問いと活動が結び付き、活動後に目標に戻る',
   '発問が考え方や根拠の説明を促す',
@@ -77,7 +87,7 @@ export function drafts(l:Lesson): Rubric[] {
 export type Focus = {name:string; A:string; B:string; C:string}
 export function focusDraft(names:string[]): Focus[] {
   return names.map(name=>{
-    const indicator=indicators[focuses.indexOf(name)] || `「${name}」に対応する授業場面で、意図した指導行動が確認できる`
+    const indicator=teachingIndicators[teachingPerspectives.findIndex(item=>item===name)] || indicators[focuses.indexOf(name)] || `「${name}」に対応する授業場面で、意図した指導行動が確認できる`
     return {name,A:`${indicator}。加えて、生徒の後続の応答や活動にどうつながったかを具体的に確認できる。`,B:indicator+'。',C:'関連する場面の記録は十分にあるが、'+indicator+'という状態には至っていない。'}
   })
 }

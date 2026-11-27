@@ -1,21 +1,22 @@
 import {reflectionReport} from './reflection'
 import {ImprovementCard} from './ImprovementScenes'
 import {ReadMore} from './ReadMore'
+import {TeachingFeedback} from './TeachingFeedback'
 import {ChatComparison} from './ChatComparison'
 import {teacherLabel,studentLabel,dialogueObservation,relevantScene,type DialogueScene,reactionLabels,summarizeDialogue,zoomTranscript} from './dialogue'
 import {useState,type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,ArrowLeft,ArrowRight,BookOpen,Check,ChevronRight,ClipboardList,Download,FileText,FlaskConical,History,Settings,ShieldCheck,Sparkles,Upload} from 'lucide-react'
-import {assessmentStatus,anonymize,chunks,courses,demo,drafts,empty,evidence,fields,focusDraft,focuses,math,normalizeItem,parseTurns,perspectives,reportModes,sample,schools,sections,sources,type Focus,type Grade,type Item,type Lesson,type Report,type Rubric,type Turn} from './domain'
+import {assessmentStatus,anonymize,chunks,courses,demo,drafts,empty,evidence,fields,focusDraft,teachingPerspectives,math,normalizeItem,parseTurns,perspectives,reportModes,sample,schools,sections,sources,type Focus,type Grade,type Item,type Lesson,type Report,type Rubric,type Turn} from './domain'
 import {ai,endpoint} from './ai'
 import {localReport} from './local-analysis'
 import {readFile} from './files'
 import {createPdf,filename} from './pdf'
 import './style.css'
 
-const steps=['授業情報','評価規準','追加観点','文字起こし','授業分析','PDF出力']
-const titles=['授業情報を入力','評価規準を確認','重点的に見たい観点を追加','授業の文字起こしを読み込む','授業分析と評価','評価レポートを出力']
-const descriptions=['授業の基本情報と本時の目標を入力してください。入力内容をもとに評価規準の案を作成します。','3観点の規準案を授業に合わせて修正し、承認してください。','授業者の指導方法について、今回の振り返りで重視する項目を選べます。','授業の発言記録を読み込み、時刻・話者・匿名化の内容を確認します。','記録と確定した評価規準を照合します。結果は確認・修正できます。','評価結果と改善提案を、概要2ページと全文付きのA4縦PDFにまとめます。']
+const steps=['授業情報','評価規準','指導の6観点','文字起こし','授業分析','PDF出力']
+const titles=['授業情報を入力','評価規準を確認','指導の6観点を確認','授業の文字起こしを読み込む','授業分析と評価','評価レポートを出力']
+const descriptions=['授業の基本情報と本時の目標を入力してください。入力内容をもとに評価規準の案を作成します。','3観点の規準案を授業に合わせて修正し、承認してください。','6観点の指導規準を確認し、授業に合わせて調整できます。','授業の発言記録を読み込み、時刻・話者・匿名化の内容を確認します。','記録と確定した評価規準を照合します。結果は確認・修正できます。','評価結果と改善提案を、概要2ページと全文付きのA4縦PDFにまとめます。']
 const grades:Grade[]=['A','B','C','判定不能']
 function DialogueExcerpt({scene}:{scene:DialogueScene}) {
   const lines=[['教師の指示・発問',scene.prompt],['最初の応答',scene.response],['教師の次の発問',scene.followUp],['次の応答',scene.followUpResponse]] as const
@@ -45,8 +46,6 @@ function App(){
   const [step,setStep]=useState(0)
   const [reflection,setReflection]=useState(false)
   const [rubrics,setRubrics]=useState<Rubric[]>([])
-  const [selected,setSelected]=useState<string[]>([])
-  const [custom,setCustom]=useState('')
   const [focus,setFocus]=useState<Focus[]>([])
   const [approved,setApproved]=useState(false)
   const [rubricApproved,setRubricApproved]=useState(false)
@@ -69,7 +68,6 @@ function App(){
   const [editing,setEditing]=useState(false)
   const curriculum=sources(lesson)
   const valid=!!(lesson.unit.trim()&&lesson.goal.trim()&&lesson.subject.trim()&&Number(lesson.minutes)>0&&Number(lesson.minutes)<=600)
-  const namesSelected=[...selected,...custom.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,2)]
   const maxStep=report?5:approved?(turns.length?4:3):rubricApproved?2:rubrics.length?1:0
   const move=(next:number)=>{setStep(next);setError('');setNotice('');window.scrollTo({top:0,behavior:'smooth'})}
   const run=async(label:string,task:()=>Promise<void>|void)=>{
@@ -78,11 +76,11 @@ function App(){
   }
   const invalidate=()=>{setApproved(false);setReport(null);setOriginal(null)}
   const reset=(next:Lesson,transcript='')=>{
-    setReflection(false);setLesson(next);setRubrics([]);setRubricApproved(false);setFocus([]);setCustom('');setSelected([]);setText(transcript);setTurns(parseTurns(transcript));setNames('');setChecked(false);setEditing(false);setRecordId('');invalidate();move(0)
+    setReflection(false);setLesson(next);setRubrics([]);setRubricApproved(false);setFocus([]);setText(transcript);setTurns(parseTurns(transcript));setNames('');setChecked(false);setEditing(false);setRecordId('');invalidate();move(0)
   }
   const change=(patch:Partial<Lesson>)=>{setLesson(prev=>({...prev,...patch}));setRubrics([]);setRubricApproved(false);invalidate()}
   const changeTranscript=(value:string)=>{setSpeakerToMap('');const normalized=zoomTranscript(value);setText(normalized);setTurns(parseTurns(normalized));setChecked(false);setReport(null);setOriginal(null)}
-  const normalizeFocus=()=>focusDraft([...new Set(namesSelected)])
+  const teachingDraft=()=>focusDraft([...teachingPerspectives])
   const generate=()=>run('評価規準を生成中…',async()=>{
     if(!valid) throw Error('単元名・本時の目標・授業時間を確認してください。')
     setReflection(false)
@@ -91,10 +89,10 @@ function App(){
       const response=await ai<{items:unknown[]}>('rubric',{lesson:{...lesson,teacher:'',date:''},sources:curriculum,draft},key)
       setRubrics(draft.map((item,i)=>filled(item,response.items?.[i],rubricKeys)))
     } else setRubrics(draft)
-    setRubricApproved(false);invalidate();move(1)
+    setFocus(teachingDraft());setRubricApproved(false);invalidate();move(1)
   })
-  const generateFocus=()=>run('追加観点の規準を生成中…',async()=>{
-    const draft=normalizeFocus()
+  const generateFocus=()=>run('指導の6観点の規準を生成中…',async()=>{
+    const draft=teachingDraft()
     if(mode==='ai'&&draft.length){
       const result=await ai<{items:unknown[]}>('focus',{goal:lesson.goal,draft},key)
       setFocus(draft.map((item,i)=>filled(item,result.items?.[i],['A','B','C'])))
@@ -125,10 +123,17 @@ function App(){
         findings.push({range:[part[0].id,part.at(-1)!.id],summary:typeof chunk.summary==='string'?chunk.summary.slice(0,600):'',evidence:evidence(chunk.evidence,part,12)})
       }
       setBusy('全区間の結果を統合中…')
-      const draft=await ai<Report>('integrate',{...context,findings},key)
+      const draft=await ai<Report>('integrate',{...context,findings,
+        feedbackFields:{
+          'teaching.reason':'できていること。記録から確認できる具体的な指導を1〜2文で記述。',
+          'teaching.improvement':'次に伸ばすこと。次の授業で試せる手立てを1〜2文で記述。',
+          examples:'生徒にそのまま使える発問。短い日本語で記述。',
+          next:'発問と組み合わせて次時に行う活動。生徒が何をし、何を残すかを短く記述。',
+        },
+      },key)
       const allowed=findings.flatMap(f=>f.evidence)
       const verify=(item:Item|undefined)=>item&&({...item,evidence:Array.isArray(item.evidence)?item.evidence.filter(e=>e&&typeof e.quote==='string'&&allowed.some(candidate=>candidate.id===e.id&&candidate.quote.includes(e.quote))):[],reason:typeof item.reason==='string'?item.reason:'',improvement:typeof item.improvement==='string'?item.improvement:''})
-      result={...draft,mode:'ai',learning:learning.map((name,i)=>normalizeItem(verify(draft.learning?.[i]),name,turns,i)),teaching:focus.map(({name},i)=>normalizeItem(verify(draft.teaching?.[i]),name,turns))}
+      result={...draft,mode:'ai',learning:learning.map((name,i)=>normalizeItem(verify((Array.isArray(draft.learning)?draft.learning:[]).find(item=>item?.name===name)),name,turns,i)),teaching:focus.map(({name})=>normalizeItem(verify((Array.isArray(draft.teaching)?draft.teaching:[]).find(item=>item?.name===name)),name,turns))}
       for(const field of Object.keys(sections) as (keyof typeof sections)[]) if(typeof result[field]!=='string') result[field]='確認できる所見がありません。'
     }
     const withDialogue={...result,conversation:result.conversation??summarizeDialogue(turns)}
@@ -144,7 +149,7 @@ function App(){
     setLocal('lesson-history-v1',next);setRecords(next);setRecordId(id);setNotice('評価履歴をこのブラウザーに保存しました。')
   })
   const restore=(item:Saved)=>{
-    setReflection(!!item.report.reflectionFocus);setLesson(item.lesson);setRubrics(item.rubrics);setFocus(item.focus);setSelected(item.focus.map(f=>f.name).filter(n=>focuses.includes(n)));setCustom(item.focus.map(f=>f.name).filter(n=>!focuses.includes(n)).join('\n'));setApproved(true);setRubricApproved(true);setText('');setTurns([]);setNames('');setChecked(false);setEditing(false);setOriginal(item.original);setReport(item.report);setRecordId(item.id);setModal(null);move(5)
+    setReflection(!!item.report.reflectionFocus);setLesson(item.lesson);setRubrics(item.rubrics);setFocus(item.focus);setApproved(true);setRubricApproved(true);setText('');setTurns([]);setNames('');setChecked(false);setEditing(false);setOriginal(item.original);setReport(item.report);setRecordId(item.id);setModal(null);move(5)
   }
   const download=()=>run('PDFを作成・検査中…',async()=>{
     if(!report) return
@@ -193,11 +198,9 @@ function App(){
             <div className="actions"><button className="secondary" onClick={()=>move(0)}><ArrowLeft size={16}/> 戻る</button><button className="primary" onClick={()=>rubrics.every(r=>rubricKeys.every(f=>r[f].trim()))?(setRubricApproved(true),move(2)):setError('評価規準の空欄を入力してください。')}>規準を承認して進む <ArrowRight size={16}/></button></div>
           </>}
           {step===2&&<>
-            <div className="choices">{focuses.map(name=><label key={name}><input type="checkbox" checked={selected.includes(name)} onChange={e=>{setSelected(e.target.checked?[...selected,name]:selected.filter(s=>s!==name));setFocus([]);invalidate()}}/>{name}</label>)}</div>
-            <Field name="自由記述（任意・最大2項目、1行につき1項目）"><textarea maxLength={300} value={custom} onChange={e=>{setCustom(e.target.value);setFocus([]);invalidate()}} placeholder="例：生徒の誤答をどのように授業に生かしたか"/></Field>
-            {namesSelected.length>0&&<button className="secondary" onClick={generateFocus}><Sparkles size={16}/> 追加観点の規準を生成</button>}
+            {mode==='ai'&&<button className="secondary" onClick={generateFocus}><Sparkles size={16}/> AIで規準を見直す</button>}
             {focus.map((f,i)=><details className="source" key={f.name} open={i===0}><summary>{f.name}</summary>{(['A','B','C'] as const).map(g=><Field name={g} key={g}><textarea value={f[g]} maxLength={350} onChange={e=>{setFocus(prev=>prev.map((v,j)=>j===i?{...v,[g]:e.target.value}:v));invalidate()}}/></Field>)}</details>)}
-            <div className="actions"><button className="secondary" onClick={()=>move(1)}><ArrowLeft size={16}/> 戻る</button><button className="primary" onClick={()=>{if(custom.split('\n').filter(s=>s.trim()).length>2){setError('自由記述は2項目までです。');return}if(namesSelected.length&&(!focus.length||focus.some(f=>!f.A.trim()||!f.B.trim()||!f.C.trim()))){setError('追加観点の規準を生成し、A・B・Cを確認してください。');return}setApproved(true);move(3)}}>評価基準を確定 <ArrowRight size={16}/></button></div>
+            <div className="actions"><button className="secondary" onClick={()=>move(1)}><ArrowLeft size={16}/> 戻る</button><button className="primary" onClick={()=>{if(focus.length!==teachingPerspectives.length||focus.some(f=>!f.A.trim()||!f.B.trim()||!f.C.trim())){setError('6観点のA・B・Cを確認してください。');return}setApproved(true);move(3)}}>評価基準を確定 <ArrowRight size={16}/></button></div>
           </>}
           {step===3&&<>
             <label className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();importFile(e.dataTransfer.files[0])}}><Upload size={24}/><strong>ファイルを選択、またはドラッグ＆ドロップ</strong><span>Zoom VTT・TXT・DOCX・CSV・テキスト付きPDF / 最大15 MB</span><input type="file" accept=".vtt,.txt,.docx,.csv,.pdf" onChange={e=>{importFile(e.target.files?.[0]);e.target.value=''}}/></label>
@@ -230,11 +233,6 @@ function App(){
               </section>}
               <p className="muted">{reportModes[report.mode]}結果。授業研究用の所見です。{report.mode==='local'&&' 発言候補と参考判定を確認してから、必要に応じて評価を修正してください。'}</p>
               {original?.mode==='local'&&turns.length>0&&<ChatComparison lesson={lesson} rubrics={rubrics} focus={focus} turns={turns} baseline={original} current={report} apply={setReport}/>}
-              {!!report.improvementScenes?.length&&<section><h3>次の授業で試すこと</h3>
-                {report.improvementScenes.map((scene,i)=><ImprovementCard key={i} scene={scene}>
-                  <button type="button" className="secondary" onClick={()=>setReport({...report,improvementScenes:report.improvementScenes?.filter((_,index)=>index!==i)})}>採用を解除</button>
-                </ImprovementCard>)}
-              </section>}
               {!report.reflectionFocus&&<p className="muted">確認待ち：発言候補あり。根拠不足：規準と照合できる発言候補なし。</p>}
               {report.conversation&&<section className="result conversation">
                 <h3>教師の働きかけと児童・生徒の反応</h3>
@@ -258,13 +256,24 @@ function App(){
                   </article>)}
                 </details>
               </section>}
-              {!report.reflectionFocus&&(['learning','teaching'] as const).map(group=><section key={group}><h3>{group==='learning'?'3観点に関連する学習状況':'授業者が指定した指導上の観点'}</h3>
+              {!report.reflectionFocus&&<TeachingFeedback items={report.teaching}/>}
+              {!report.reflectionFocus&&(editing||!report.teaching.some(item=>teachingPerspectives.some(name=>name===item.name))?(['learning','teaching'] as const):(['learning'] as const)).map(group=><section key={group}><h3>{group==='learning'?'授業全体の学習評価（文部科学省の3観点）':'授業者が指定した指導上の観点'}</h3>
                 {!report[group].length&&<p>追加観点はありません。</p>}
                 {report[group].map((item,i)=>{const status=assessmentStatus(item);const scene=relevantScene(report.conversation?.scenes||[],item.evidence);return <article className="result" key={item.name}><h4><span className={'grade '+(status==='確認待ち'?'review':status==='根拠不足'?'unknown':status)}>{status}</span>{item.name}</h4>
                 {editing?<><Field name="判定"><select value={item.grade} onChange={e=>editItem(group,i,{grade:e.target.value as Grade})}>{grades.map(g=><option key={g}>{g}</option>)}</select></Field><Field name="評価理由"><textarea value={item.reason} onChange={e=>editItem(group,i,{reason:e.target.value})}/></Field><Field name="改善提案"><textarea value={item.improvement} onChange={e=>editItem(group,i,{improvement:e.target.value})}/></Field></>:<><ReadMore text={item.reason}/>{item.missing&&<ReadMore text={`確認したい資料　${item.missing}`}/>}<ReadMore text={`改善提案　${item.improvement}`}/></>}
                 {item.evidence.map(e=><blockquote key={e.id+e.quote}>行{e.id} {e.time}「{e.quote}」</blockquote>)}
                 {scene&&<details><summary>この観点の対話の流れ</summary><DialogueExcerpt scene={scene}/></details>}</article>})}</section>)}
-              {(Object.keys(sections) as (keyof typeof sections)[]).map(field=><article className="result" key={field}>{editing?<Field name={sections[field]}><textarea value={report[field]} onChange={e=>setReport({...report,[field]:e.target.value})}/></Field>:<><h4>{sections[field]}</h4><ReadMore text={report[field]}/></>}</article>)}
+              {(Object.keys(sections) as (keyof typeof sections)[]).filter(field=>editing||(field!=='examples'&&field!=='next')).map(field=><article className="result" key={field}>{editing?<Field name={sections[field]}><textarea value={report[field]} onChange={e=>setReport({...report,[field]:e.target.value})}/></Field>:<><h4>{sections[field]}</h4><ReadMore text={report[field]}/></>}</article>)}
+              <section className="result">
+                <h3>次時に向けた具体的改善プラン</h3>
+                <div className="feedback-pair">
+                  <div><b>授業ですぐ使える発問</b><p className="four-lines">{report.examples}</p></div>
+                  <div><b>授業ですぐ使える活動</b><p className="four-lines">{report.next}</p></div>
+                </div>
+                {report.improvementScenes?.map((scene,i)=><ImprovementCard key={i} scene={scene}>
+                  <button type="button" className="secondary" onClick={()=>setReport({...report,improvementScenes:report.improvementScenes?.filter((_,index)=>index!==i)})}>採用を解除</button>
+                </ImprovementCard>)}
+              </section>
             </>}
             <div className="actions"><button className="secondary" onClick={()=>move(3)}><ArrowLeft size={16}/> 戻る</button><button className="primary" disabled={!report} onClick={()=>move(5)}>レポートへ進む <ArrowRight size={16}/></button></div>
           </>}

@@ -124,3 +124,11 @@ blockquote{margin:8px 0 0;padding:7px 10px;background:#f2f6fb;border-left:3px so
 .improvement-scene dt{font-weight:700;color:#245646}
 .improvement-scene dd{margin:0 0 10px}
 .improvement-scene>button{margin-top:10px}
+
+.teaching-radar svg{display:block;width:min(100%,420px);height:auto;margin:0 auto}
+.teaching-radar text{fill:#244969;font-size:12px;font-weight:600}
+.feedback-score{display:inline-block;margin-left:.4rem;color:#245985;font-size:.86em;font-weight:600}
+.feedback-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.feedback-pair p{margin:.25rem 0 .6rem;overflow-wrap:anywhere}
+.four-lines{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden}
+@media(max-width:580px){.feedback-pair{grid-template-columns:1fr;gap:.3rem}}
