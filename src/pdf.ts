@@ -1,7 +1,7 @@
 import {jsPDF} from 'jspdf'
 import {dialogueObservation,reactionLabels} from './dialogue'
 import type {Lesson,Report,Source,Item} from './domain'
-import {assessmentStatus,reportModes,sections} from './domain'
+import {assessmentNextCheck,assessmentStatus,reportModes,sections} from './domain'
 const W=794,H=1123,M=47,BOTTOM=1055,CONTENT=W-2*M
 const grades = {
   A:{ink:'#155b49',fill:'#e6f4ed',bar:'#31866d'},
@@ -69,75 +69,25 @@ export async function createPdf(lesson:Lesson,report:Report,sources:Source[]) {
       ctx.fillStyle=fill;ctx.fill()
       ctx.strokeStyle=stroke;ctx.stroke()
     }
-    const distribution=()=>{
-      const items=[...report.learning,...report.teaching]
-      if(!items.length) return
-      heading('判定の内訳')
-      const keys=Object.keys(grades) as (keyof typeof grades)[]
-      const counts=keys.map(grade=>items.filter(item=>assessmentStatus(item)===grade).length)
-      const width=(CONTENT-40)/5
-      keys.forEach((grade,index)=>{
-        const x=M+index*(width+10)
-        const tone=grades[grade]
-        box(x,y,width,64,tone.fill,tone.fill)
-        ctx.fillStyle=tone.ink;ctx.font='13px "Report Japanese"'
-        ctx.fillText(grade,x+10,y+7)
-        ctx.font='22px "Report Japanese"'
-        ctx.fillText(`${counts[index]}件`,x+10,y+23)
-        ctx.fillStyle='#ffffff';ctx.fillRect(x+10,y+52,width-20,5)
-        ctx.fillStyle=tone.bar;ctx.fillRect(x+10,y+52,(width-20)*counts[index]/items.length,5)
-      })
-      y+=69
-    }
-    const timingSnapshot=()=>{
-      const data=report.conversation
-      heading('応答までの時間')
-      const height=44
-      box(M,y,CONTENT,height,'#edf5fc')
-      y+=5
-      if(!data?.timed||data.median===undefined){
-        write('計測 0件  ／  中央値 —',1,15,'#174d81',12)
-        write('教師と生徒の時刻がそろう発問・指示と応答を計測します。',1,10,'#536d86',12)
-      }else{
-        write(`中央値 ${Number(data.median.toFixed(2))} 秒  ／  計測 ${data.timed}件`,1,15,'#174d81',12)
-        write('発問・指示の開始から応答の開始まで',1,10,'#536d86',12)
-      }
-      y+=3
-    }
-    const conclusion=(item:Item)=>item.reason.trim().match(/^[^。！？\r\n]+[。！？]?/)?.[0]||item.reason
-    const evaluationCards=(items:Item[],columns:number,expanded:boolean)=>{
-      const gap=10,width=(CONTENT-gap*(columns-1))/columns
-      const height=expanded?101:53
-      let top=y
-      items.forEach((item,i)=>{
-        if(i&&i%columns===0) top+=height+gap
-        const x=M+(i%columns)*(width+gap)
-        const inset=x-M+12
+    const evaluationRows=(items:Item[])=>{
+      for(const item of items) {
         const status=assessmentStatus(item)
         const tone=grades[status]
-        box(x,top,width,height,'#fcfdff')
-        box(x+11,top+7,expanded?72:68,21,tone.fill,tone.fill)
-        y=top+8
-        write(status,1,12,tone.ink,inset+7,expanded?57:53)
-        if(expanded){
-          y=top+32
-          write(item.name,2,14,'#143956',inset,width-24)
-          y=top+75
-          write(conclusion(item),1,12,'#394c62',inset,width-24)
-        }else if(columns===3){
-          y=top+8
-          const lead=item.evidence[0]
-          if(lead) write(`根拠  行${lead.id}`,1,11,'#536d86',inset+74,width-98)
-          y=top+31
-          write(item.name,1,12,'#143956',inset,width-24)
-        }else{
-          y=top+8
-          write(item.name,1,12,'#143956',inset+74,width-98)
-          y=top+31
-          write(conclusion(item),1,11,'#394c62',inset,width-24)
-        }
-      })
-      if(items.length) y=top+height+3
+        const top=y
+        box(M,top,CONTENT,58,'#fcfdff')
+        box(M+10,top+5,75,23,tone.fill,tone.fill)
+        y=top+7
+        write(status,1,12,tone.ink,16,64)
+        y=top+5
+        write(item.name,1,15,'#143956',96,CONTENT-108)
+        y=top+31
+        const pending=item.grade==='判定不能'
+        write(pending?'次に確認':'評価理由',1,13,pending?'#72521b':'#174d81',12,78)
+        y=top+30
+        const reason=item.reason.trim().match(/^[^。！？\r\n]+[。！？]?/)?.[0]||item.reason
+        write(pending?assessmentNextCheck(item):reason,1,14,'#263c51',96,CONTENT-108)
+        y=top+63
+      }
     }
     const noteCards=(cards:readonly (readonly [string,string])[],height:number)=>{
       const width=(CONTENT-12)/2
@@ -208,14 +158,19 @@ export async function createPdf(lesson:Lesson,report:Report,sources:Source[]) {
       write(lesson.unit+(lesson.teacher?' ｜ '+lesson.teacher:''),1,19)
       write(lesson.goal?'本時の目標　'+lesson.goal:report.reflectionFocus?'振り返りの観点案　'+report.reflectionFocus:'本時の目標　未設定',2)
       write(reportModes[report.mode]+(report.chatNotes||report.improvementScenes?.some(scene=>scene.source!=='local')||[...report.learning,...report.teaching].some(item=>item.source==='chatgpt')?'・ChatGPT評価案を反映':'')+'・授業研究用',1,13,'#396588')
-      distribution()
-      timingSnapshot()
       if(report.reflectionFocus){if(lesson.goal) write('振り返りの観点案　'+report.reflectionFocus,2,13);heading('確認できたこと');write(report.outcomes,3);heading('次に確かめること');write(report.improvements,2)}
-      else {heading('3観点に関連する学習状況');evaluationCards(report.learning,3,true)}
+      else {
+        const items=[...report.learning,...report.teaching]
+        const pending=items.filter(item=>item.grade==='判定不能').length
+        write(`判定あり ${items.length-pending}件　／　未判定 ${pending}件`,1,15,'#174d81')
+        if(pending) write('確認待ちは候補発言を照合。根拠不足は資料を補い、規準に照らして判定。',1,12,'#465366')
+        heading('学習評価（3観点）')
+        evaluationRows(report.learning)
+      }
       if(report.teaching.length){
-        heading('授業者が指定した指導上の観点')
-        evaluationCards(report.teaching,report.teaching.length>10?3:2,false)
-        if(report.teaching.length>10) write('各観点の理由は末尾の全文で確認できます。',1,11,'#536d86')
+        heading('教員の指導評価')
+        evaluationRows(report.teaching.slice(0,6))
+        if(report.teaching.length>6) write('残りの観点は末尾の全文に掲載しています。',1,12,'#536d86')
       }
       heading('次の一手')
       box(M,y,CONTENT,46,'#eaf5f0')
@@ -316,7 +271,7 @@ export async function createPdf(lesson:Lesson,report:Report,sources:Source[]) {
     detail(item.name,true)
     y+=4
     field('今回わかったこと',item.reason,'#eaf3fc')
-    if(item.missing) field('次に確かめること',item.missing,'#fff5df')
+    if(item.grade==='判定不能'||item.missing) field('次に確認',assessmentNextCheck(item),'#fff5df')
     field('次の授業で使える問い',item.improvement,'#e7f4ee')
     if(item.evidence.length) field('根拠になった発言',item.evidence.map(entry=>
       `行${entry.id}${entry.time?' ・ '+entry.time:''}「${entry.quote}」`).join('\n'),'#eff2f6')
@@ -327,7 +282,7 @@ export async function createPdf(lesson:Lesson,report:Report,sources:Source[]) {
     `${lesson.school}${lesson.grade}年｜${lesson.course||lesson.subject}｜${lesson.unit}`,
     lesson.goal?'本時の目標　'+lesson.goal:report.reflectionFocus?'振り返りの観点案　'+report.reflectionFocus:'本時の目標　未設定',
   ])
-  if(!report.reflectionFocus) field('判定の読み方','「確認待ち」は関連する発言があり、授業者の確認が必要な項目です。「根拠不足」は記録から関連する発言を確認できなかった項目です。A・B・Cは設定した規準に照らした参考判定です。','#eef3f8')
+  if(!report.reflectionFocus) field('判定の読み方','確認待ちは候補発言を確定規準と照合します。根拠不足は「次に確認」の資料を補います。資料がそろったら規準に照らしてA・B・Cを判定します。','#eef3f8')
   for(const [index,scene] of (report.improvementScenes||[]).entries()){
     if(y+116>BOTTOM) newPage()
     detail(`次の授業で試すこと ${index+1}｜${scene.title}`,true)

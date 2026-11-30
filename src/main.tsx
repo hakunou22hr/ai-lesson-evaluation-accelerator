@@ -7,7 +7,7 @@ import {teacherLabel,studentLabel,dialogueObservation,relevantScene,type Dialogu
 import {useState,type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Activity,ArrowLeft,ArrowRight,BookOpen,Check,ChevronRight,ClipboardList,Download,FileText,FlaskConical,History,Settings,ShieldCheck,Sparkles,Upload} from 'lucide-react'
-import {assessmentStatus,anonymize,chunks,courses,demo,drafts,empty,evidence,fields,focusDraft,teachingPerspectives,math,normalizeItem,parseTurns,perspectives,reportModes,sample,schools,sections,sources,type Focus,type Grade,type Item,type Lesson,type Report,type Rubric,type Turn} from './domain'
+import {assessmentNextCheck,assessmentStatus,anonymize,chunks,courses,demo,drafts,empty,evidence,fields,focusDraft,teachingPerspectives,math,normalizeItem,parseTurns,perspectives,reportModes,sample,schools,sections,sources,type Focus,type Grade,type Item,type Lesson,type Report,type Rubric,type Turn} from './domain'
 import {ai,endpoint} from './ai'
 import {localReport} from './local-analysis'
 import {readFile} from './files'
@@ -243,7 +243,7 @@ function App(){
               </section>}
               <p className="muted">{reportModes[report.mode]}結果。授業研究用の所見です。{report.mode==='local'&&' 発言候補と参考判定を確認してから、必要に応じて評価を修正してください。'}</p>
               {original?.mode==='local'&&turns.length>0&&<ChatComparison lesson={lesson} rubrics={rubrics} focus={focus} turns={turns} baseline={original} current={report} apply={setReport}/>}
-              {!report.reflectionFocus&&<p className="muted">確認待ち：発言候補あり。根拠不足：規準と照合できる発言候補なし。</p>}
+              {!report.reflectionFocus&&<p className="muted">確認待ちは候補発言を照合。根拠不足は「次に確認」の資料を補い、規準に照らして判定します。</p>}
               {report.conversation&&<section className="result conversation">
                 <h3>教師の働きかけと児童・生徒の反応</h3>
                 <div className="conversation-totals">
@@ -270,7 +270,7 @@ function App(){
               {!report.reflectionFocus&&(editing||!report.teaching.some(item=>teachingPerspectives.some(name=>name===item.name))?(['learning','teaching'] as const):(['learning'] as const)).map(group=><section key={group}><h3>{group==='learning'?'授業全体の学習評価（文部科学省の3観点）':'授業者が指定した指導上の観点'}</h3>
                 {!report[group].length&&<p>追加観点はありません。</p>}
                 {report[group].map((item,i)=>{const status=assessmentStatus(item);const scene=relevantScene(report.conversation?.scenes||[],item.evidence);return <article className="result" key={item.name}><h4><span className={'grade '+(status==='確認待ち'?'review':status==='根拠不足'?'unknown':status)}>{status}</span>{item.name}</h4>
-                {editing?<><Field name="判定"><select value={item.grade} onChange={e=>editItem(group,i,{grade:e.target.value as Grade})}>{grades.map(g=><option key={g}>{g}</option>)}</select></Field><Field name="評価理由"><textarea value={item.reason} onChange={e=>editItem(group,i,{reason:e.target.value})}/></Field><Field name="改善提案"><textarea value={item.improvement} onChange={e=>editItem(group,i,{improvement:e.target.value})}/></Field></>:<><ReadMore text={item.reason}/>{item.missing&&<ReadMore text={`確認したい資料　${item.missing}`}/>}<ReadMore text={`改善提案　${item.improvement}`}/></>}
+                {editing?<><Field name="判定"><select value={item.grade} onChange={e=>editItem(group,i,{grade:e.target.value as Grade})}>{grades.map(g=><option key={g}>{g}</option>)}</select></Field><Field name="評価理由"><textarea value={item.reason} onChange={e=>editItem(group,i,{reason:e.target.value})}/></Field><Field name="次に確認する資料"><textarea value={item.missing??''} placeholder={item.grade==='判定不能'?assessmentNextCheck(item):undefined} onChange={e=>editItem(group,i,{missing:e.target.value})}/></Field><Field name="改善提案"><textarea value={item.improvement} onChange={e=>editItem(group,i,{improvement:e.target.value})}/></Field></>:<><ReadMore text={item.reason}/>{(item.grade==='判定不能'||item.missing)&&<p><b>次に確認</b>　{assessmentNextCheck(item)}</p>}<ReadMore text={`改善提案　${item.improvement}`}/></>}
                 {item.evidence.map(e=><blockquote key={e.id+e.quote}>行{e.id} {e.time}「{e.quote}」</blockquote>)}
                 {scene&&<details><summary>この観点の対話の流れ</summary><DialogueExcerpt scene={scene}/></details>}</article>})}</section>)}
               {(Object.keys(sections) as (keyof typeof sections)[]).filter(field=>editing||(field!=='examples'&&field!=='next')).map(field=><article className="result" key={field}>{editing?<Field name={sections[field]}><textarea value={report[field]} onChange={e=>setReport({...report,[field]:e.target.value})}/></Field>:<><h4>{sections[field]}</h4><ReadMore text={report[field]}/></>}</article>)}

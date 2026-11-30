@@ -1,4 +1,4 @@
-import {assessmentStatus,teachingPerspectives,teachingPoints,type Item} from './domain'
+import {assessmentNextCheck,assessmentStatus,teachingPerspectives,teachingPoints,type Item} from './domain'
 
 const labels=['目標','教材','授業展開','発問','板書・ICT','振り返り']
 const point=(axis:number,score:number,axes:number)=>{
@@ -59,6 +59,7 @@ export function TeachingFeedback({items}:{items:Item[]}) {
           <div><b>できていること</b><p className="four-lines">{item.reason}</p></div>
           <div><b>次に伸ばすこと</b><p className="four-lines">{item.improvement}</p></div>
         </div>
+        {item.grade==='判定不能'&&<p className="four-lines"><b>次に確認</b>　{assessmentNextCheck(item)}</p>}
         {!!item.evidence.length&&<details><summary>根拠発言を見る</summary>
           {item.evidence.map((entry,index)=><blockquote key={index}>行{entry.id} {entry.time}「{entry.quote}」</blockquote>)}
         </details>}

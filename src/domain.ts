@@ -126,6 +126,23 @@ export type Item = {name:string; grade:Grade; reason:string; improvement:string;
 export function assessmentStatus(item:Item) {
   return item.grade==='判定不能'?(item.evidence.length?'確認待ち':'根拠不足'):item.grade
 }
+const evidenceToCheck:Record<string,string>={
+  '知識・技能':'生徒本人の答案で、必要な用語や手順を使えているか確認する。',
+  '思考・判断・表現':'生徒本人の説明や記述で、結論と根拠がつながっているか確認する。',
+  '主体的に学習に取り組む態度':'同じ生徒の複数回の記録で、方法を見直した理由と再試行を確認する。',
+  '身に付けさせたい力（目標）':'本時の目標、実際の課題、まとめがつながっているか確認する。',
+  '教材の選定・開発':'教材と生徒の成果物を見比べ、考える手がかりとして使われたか確認する。',
+  '授業展開':'活動の前後の記録を見比べ、前の活動の結果が次にどうつながったか確認する。',
+  '発問の工夫':'発問とその前後の応答を読み、生徒が根拠を説明したか確認する。',
+  '板書・ICT':'板書写真や画面記録と生徒の記述を照らし、どの情報を使ったか確認する。',
+  '振り返り':'授業末の記述で、分かったこととその根拠を生徒が書いたか確認する。',
+}
+export function assessmentNextCheck(item:Item) {
+  if(item.missing?.trim()) return item.missing.trim()
+  const action=evidenceToCheck[item.name] || '該当場面の発言や成果物を集め、確定した規準と照らす。'
+  const candidate=item.evidence[0]
+  return candidate?`候補 行${candidate.id}の前後と合わせて、${action}`:action
+}
 export type ImprovementScene = {title:string; keep:string; change:string; question:string; check:string; evidence:Evidence[]; source?:'local'}
 export type Report = {learning:Item[]; teaching:Item[]; questions:string; dialogue:string; outcomes:string; improvements:string; examples:string; next:string; mode:'demo'|'local'|'ai'; conversation?: DialogueSummary; chatNotes?: boolean; improvementScenes?: ImprovementScene[]; reflectionFocus?: string}
 export const reportModes = {demo:'デモ評価',local:'端末内分析',ai:'AI分析'} as const
