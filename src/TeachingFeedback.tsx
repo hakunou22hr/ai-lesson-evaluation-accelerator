@@ -53,17 +53,31 @@ export function TeachingFeedback({items}:{items:Item[]}) {
     </section>
     <section className="teaching-feedback">
       <h3>観点別フィードバック</h3>
-      {rows.map(({name,item,score})=><article className="result" key={name}>
-        <h4>{name} <span className="feedback-score">{score===undefined?assessmentStatus(item):`${item.grade} · ${score}点`}</span></h4>
-        <div className="feedback-pair">
-          <div><b>できていること</b><p className="four-lines">{item.reason}</p></div>
-          <div><b>次に伸ばすこと</b><p className="four-lines">{item.improvement}</p></div>
-        </div>
-        {item.grade==='判定不能'&&<p className="four-lines"><b>次に確認</b>　{assessmentNextCheck(item)}</p>}
-        {!!item.evidence.length&&<details><summary>根拠発言を見る</summary>
-          {item.evidence.map((entry,index)=><blockquote key={index}>行{entry.id} {entry.time}「{entry.quote}」</blockquote>)}
-        </details>}
-      </article>)}
+      <div className="teaching-feedback-grid">
+        {rows.map(({name,item,score})=><article className="result teaching-feedback-card" key={name}>
+          <header>
+            <h4>{name}</h4>
+            <span className="feedback-score" data-status={assessmentStatus(item)}>
+              {score===undefined?assessmentStatus(item):`${item.grade} · ${score} / 3点`}
+            </span>
+          </header>
+          <div className="teaching-feedback-note">
+            <b className="feedback-observed">{item.grade==='判定不能'?'記録で確認できたこと':'できていること'}</b>
+            <p className="four-lines">{item.reason}</p>
+          </div>
+          <div className="teaching-feedback-note">
+            <b className="feedback-action">次に伸ばすこと</b>
+            <p className="four-lines">{item.improvement}</p>
+          </div>
+          {item.grade==='判定不能'&&<div className="teaching-feedback-note feedback-check">
+            <b>次に確認</b>
+            <p className="four-lines">{assessmentNextCheck(item)}</p>
+          </div>}
+          {!!item.evidence.length&&<details><summary>根拠発言を見る</summary>
+            {item.evidence.map((entry,index)=><blockquote key={index}>行{entry.id} {entry.time}「{entry.quote}」</blockquote>)}
+          </details>}
+        </article>)}
+      </div>
     </section>
   </>
 }

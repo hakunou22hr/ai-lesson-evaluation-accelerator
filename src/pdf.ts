@@ -1,7 +1,7 @@
 import {jsPDF} from 'jspdf'
 import {dialogueObservation,reactionLabels} from './dialogue'
 import type {Lesson,Report,Source,Item} from './domain'
-import {assessmentNextCheck,assessmentStatus,reportModes,sections} from './domain'
+import {assessmentNextCheck,assessmentStatus,reportModes,sections,teachingPoints} from './domain'
 const W=794,H=1123,M=47,BOTTOM=1055,CONTENT=W-2*M
 const grades = {
   A:{ink:'#155b49',fill:'#e6f4ed',bar:'#31866d'},
@@ -89,6 +89,33 @@ export async function createPdf(lesson:Lesson,report:Report,sources:Source[]) {
         y=top+63
       }
     }
+    const teachingCards=(items:Item[])=>{
+      const gap=10
+      const width=(CONTENT-gap)/2
+      const height=145
+      const top=y
+      items.forEach((item,index)=>{
+        const x=M+(index%2)*(width+gap)
+        const row=top+Math.floor(index/2)*(height+gap)
+        const inset=x-M+12
+        const tone=grades[assessmentStatus(item)]
+        const pending=item.grade==='判定不能'
+        const badge=item.grade==='判定不能'?assessmentStatus(item):`${item.grade} · ${teachingPoints[item.grade]} / 3点`
+        box(x,row,width,height,'#fcfdff')
+        box(x+width-90,row+8,79,22,tone.fill,tone.fill)
+        y=row+9
+        write(item.name,1,13,'#143956',inset,width-110)
+        y=row+10
+        write(badge,1,11,tone.ink,inset+width-95,69)
+        y=row+35
+        write(pending?'記録で確認できたこと':'できていること',1,12,'#1e6351',inset,width-24)
+        write(item.reason,2,12,'#263c51',inset,width-24)
+        y=row+88
+        write(pending?'次に確認':'次に伸ばすこと',1,12,pending?'#72521b':'#174d81',inset,width-24)
+        write(pending?assessmentNextCheck(item):item.improvement,2,11,'#263c51',inset,width-24)
+      })
+      y=top+Math.ceil(items.length/2)*(height+gap)
+    }
     const noteCards=(cards:readonly (readonly [string,string])[],height:number)=>{
       const width=(CONTENT-12)/2
       const top=y
@@ -168,8 +195,8 @@ export async function createPdf(lesson:Lesson,report:Report,sources:Source[]) {
         evaluationRows(report.learning)
       }
       if(report.teaching.length){
-        heading('教員の指導評価')
-        evaluationRows(report.teaching.slice(0,6))
+        heading('教員の指導評価・観点別フィードバック')
+        teachingCards(report.teaching.slice(0,6))
         if(report.teaching.length>6) write('残りの観点は末尾の全文に掲載しています。',1,12,'#536d86')
       }
       heading('次の一手')

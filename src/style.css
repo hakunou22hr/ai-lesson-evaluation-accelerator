@@ -127,7 +127,21 @@ blockquote{margin:8px 0 0;padding:7px 10px;background:#f2f6fb;border-left:3px so
 
 .teaching-radar svg{display:block;width:min(100%,420px);height:auto;margin:0 auto}
 .teaching-radar text{fill:#244969;font-size:12px;font-weight:600}
-.feedback-score{display:inline-block;margin-left:.4rem;color:#245985;font-size:.86em;font-weight:600}
+.teaching-feedback-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.teaching-feedback-grid .teaching-feedback-card{min-width:0;margin:0;padding:16px;border-top:3px solid #d5e4f2}
+.teaching-feedback-card header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-bottom:14px}
+.teaching-feedback-card header h4{margin:0;line-height:1.45}
+.feedback-score{display:inline-block;margin-left:auto;padding:3px 8px;border-radius:6px;background:#e8f0fb;color:#184f87;font-size:.86em;font-weight:700;white-space:nowrap}
+.feedback-score[data-status="A"]{background:#e6f4ed;color:#155b49}
+.feedback-score[data-status="C"]{background:#fff0df;color:#863e12}
+.feedback-score[data-status="確認待ち"]{background:#fff5d8;color:#654b10}
+.feedback-score[data-status="根拠不足"]{background:#edf0f4;color:#465366}
+.teaching-feedback-note{margin:12px 0;font-size:.92rem}
+.teaching-feedback-note p{margin:3px 0 0;line-height:1.65;overflow-wrap:anywhere}
+.feedback-observed{color:#1e6351}
+.feedback-action{color:#184f87}
+.feedback-check{padding:8px 10px;border-radius:6px;background:#faf4e7;color:#654b10}
+@media(max-width:760px){.teaching-feedback-grid{grid-template-columns:1fr}}
 .feedback-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .feedback-pair p{margin:.25rem 0 .6rem;overflow-wrap:anywhere}
 .four-lines{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden}
